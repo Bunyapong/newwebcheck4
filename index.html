@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WEB CHECK V.4.1</title>
+<title>WEB CHECK V.4.2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
@@ -616,7 +616,7 @@ tr.total td{font-weight:700; background:var(--panel-2)}
   <div class="topbar-in">
     <div class="brand">
       <span class="brand-mark"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 15.5v-2l-8-5V3.8a1.5 1.5 0 0 0-3 0v4.7l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5l-2-1.5v-5z"/></svg></span>
-      <span class="t">WEB CHECK</span><small>V.4.1</small>
+      <span class="t">WEB CHECK</span><small>V.4.2</small>
     </div>
     <nav class="flights" id="flightChips" aria-label="ไฟลต์ที่เปิดอยู่"></nav>
     <div class="top-actions">
@@ -648,8 +648,9 @@ tr.total td{font-weight:700; background:var(--panel-2)}
       <p>หรือคลิกเพื่อเลือกไฟล์ · เลือกได้หลายไฟลต์พร้อมกัน · ไฟล์ .xls ที่ export จากระบบ</p>
     </div>
     <div class="card welcome-side">
-      <h3>มีอะไรใหม่ใน V.4.1</h3>
+      <h3>มีอะไรใหม่ใน V.4.2</h3>
       <ul>
+        <li>ใหม่: สรุปปิดไฟลต์นับ J / W / Y ตาม seat ล่าสุด (รวมคนอัปเกรด) และโชว์ SSR ในไฟล์</li>
         <li>ใหม่: แท็บ "สรุปปิดไฟลต์" กดคัดลอกข้อความสรุปไปวางในไลน์ได้เลย</li>
         <li>ใหม่: นับ BIR (remark BAGB) รวมในแท็บ DAA / OVS / BIR</li>
         <li>รายชื่อที่ยังไม่ print ค้นหาชื่อ, seq, seat ได้ (กด / ) และติ๊ก "ตามแล้ว"</li>
@@ -828,7 +829,7 @@ const RE = {
   offName: /passenger (.+?) \((ADL|CHD|INF)\)/i,
   web:     /^WEBREG/i,
   remark:  /^Passenger (.+?) \((ADL|CHD|INF)\)\. Remark (added|deleted|changed):\s*(.*)$/i,
-  special: /^(DAA|OVS)\b|^BAGB\b.*BIR/i,
+  special: /^(DAA|OVS)\b|^(BAGB|BABG|BGAB)\b|^BAG\b.*BIR|^\d*\s*BIR\b/i,
   cabin:   /cabin code: ([A-Z])\b/,
   bagAdd:  /\. Added: baggage (\d+)\/(\d+)/,
   bagDel:  /\. Deleted: baggage (\d+)\/(\d+)/,
@@ -837,7 +838,7 @@ const RE = {
 const ITEM_TH = { STRL: 'รถเข็นเด็ก', SURF: 'กระดานเซิร์ฟ', GOLF: 'ถุงกอล์ฟ', BIKE: 'จักรยาน', PWB: 'พาวเวอร์แบงก์', LT: 'แล็ปท็อป' };
 /* "DAA 01 STRL TN.123456/BY": code, pieces, item, tag number, initials. Spacing varies between agents */
 function parseSpecial(text){
-  if (/^BAGB\b/i.test(text.trim())) return parseBir(text);
+  if (/^(BAGB|BABG|BGAB)\b|^BAG\b.*BIR|^\d*\s*BIR\b/i.test(text.trim())) return parseBir(text);
   const t = text.trim().toUpperCase(), code = t.slice(0, 3), rest = t.slice(3).trim();
   const q = /^(\d+)/.exec(rest), tag = /\bTN\b[.:\s]*([A-Z]{0,3}\d+(?:\s*[,&+]\s*[A-Z]{0,3}\d+)*)/.exec(rest), by = /\/+\s*([A-Z]{1,4})\s*$/.exec(rest);
   const item = /^(?:\d+\s*(?:[A-Z]\b)?\s*)?([A-Z]{3,})/.exec(rest);
@@ -845,10 +846,10 @@ function parseSpecial(text){
 }
 /* "BAGB 01BIR/PWB// TN.658716/BY": a bag holding a power bank, laptop and so on */
 function parseBir(text){
-  const t = text.trim().toUpperCase(), rest = t.replace(/^BAGB\s*/, '');
+  const t = text.trim().toUpperCase(), rest = t.replace(/^(BAGB|BABG|BGAB|BAG)\s*/, '');
   const q = /^(\d+)/.exec(rest), it = /BIR[\s\/]*([A-Z]{1,6})\b/.exec(rest);
   const tag = /\bTN\b[.:\s]*([A-Z]{0,3}\d+(?:\s*[,&+]\s*[A-Z]{0,3}\d+)*)/.exec(rest), by = /\/+\s*([A-Z]{1,4})\s*$/.exec(rest);
-  return { code: 'BIR', qty: q ? parseInt(q[1], 10) : null, item: it && it[1] !== 'TN' ? it[1] : '', tag: tag ? tag[1] : '', by: by ? by[1] : '', text: text.trim() };
+  return { code: 'BIR', noBir: !/BIR/.test(rest), qty: q ? parseInt(q[1], 10) : null, item: it && it[1] !== 'TN' ? it[1] : '', tag: tag ? tag[1] : '', by: by ? by[1] : '', text: text.trim() };
 }
 /* all DAA, OVS and BIR remarks; a deleted remark stays in the list but is not counted */
 function specialRemarks(rows, checkedIn){
@@ -866,6 +867,95 @@ function specialRemarks(rows, checkedIn){
     }
   });
   return list.map(x => { const p = checkedIn[x.seq], ok = p && p.name === x.name; return Object.assign(x, { seat: ok ? p.seat : '', cancelled: !!(ok && p.cancelled) }); });
+}
+/* Close-flight roster: every check-in, with or without a seq. Cancel / offload / bag lines
+   that carry no seq are matched by passenger name. Remark lines never cancel anyone. */
+function closeRoster(rows){
+  const pax = {}, last = {}, who = /^Passenger (.+?) \((ADL|CHD|INF)\)/;
+  const notEvent = /(Remark (added|deleted|changed)|Booking remark|Confirmation requested|Boarding pass for|Bag tag)/i;
+  const find = (no, name, type) => { if (no && pax[no]) return pax[no]; const k = last[name + '|' + type]; return k ? pax[k] : null; };
+  const byName = (no, name) => { if (no && pax[no]) return pax[no]; const k = last[name + '|ADL'] || last[name + '|CHD']; return k ? pax[k] : null; };
+  const rowLetters = {}, votes = {}, seatOf = (t) => /^(\d{1,2})([A-Z])/.exec(t || '');
+  const note = (row, letters) => { (rowLetters[row] = rowLetters[row] || new Set()); for (const c of letters) rowLetters[row].add(c); };
+  let lastAdl = null;
+  rows.forEach((r, i) => {
+    const op0 = r[4] || '';
+    if (/^Квота|^Seats\s|seat number:|Reallocated seat:|Seat on boarding pass:/.test(op0)){
+      const scope = /^Квота/.test(op0) ? op0.replace(/^[^:]*:/, '') : op0.replace(/^.*?(seat number:|Reallocated seat:|Seat on boarding pass:|^Seats)\s*/, '');
+      let mm; const re = /\b(\d{1,2})([A-K]+)\b/g; while ((mm = re.exec(scope))) note(+mm[1], mm[2]);
+    }
+    const no = (r[3] || '').trim(), op = (r[4] || '').trim(); if (!op) return;
+    const m = RE.checkin.exec(op);
+    if (m){
+      const key = no || ('#' + i), cm = RE.cabin.exec(op);
+      const st = seatOf(m[3]);
+      pax[key] = { key, seq: no, name: m[1], type: m[2], cabin: cm ? cm[1] : '', sa: /status:\s*SA\b/i.test(op), bags: 0, bagWt: 0, cancelled: false,
+        seat: st ? m[3] : '', parent: m[2] === 'INF' && lastAdl && i - lastAdl.row < 40 ? lastAdl.key : null };
+      if (st && cm){ const v = (votes[+st[1]] = votes[+st[1]] || {}); v[cm[1]] = (v[cm[1]] || 0) + 1; }
+      if (m[2] !== 'INF') lastAdl = { key, row: i };
+      last[m[1] + '|' + m[2]] = key; return;
+    }
+    const ms = RE.reseat.exec(op);
+    if (ms){ const p = byName(no, ms[1]); if (p) p.seat = ms[2]; return; }
+    const mc = RE.cancel.exec(op);
+    if (mc){ const p = find(no, mc[1], mc[2]); if (p) p.cancelled = true; return; }
+    if (RE.offload.test(op) && !notEvent.test(op)){
+      const mo = RE.offName.exec(op), p = find(no, mo ? mo[1] : '', mo ? mo[2] : ''); if (p) p.cancelled = true; return;
+    }
+    const bt = RE.bagTot.exec(op), ba = !bt && RE.bagAdd.exec(op), bd = !bt && RE.bagDel.exec(op);
+    if (bt || ba || bd){
+      const w = who.exec(op), p = find(no, w ? w[1] : '', w ? w[2] : ''); if (!p) return;
+      if (bt){ p.bags = +bt[1]; p.bagWt = +bt[2]; }
+      else if (ba){ p.bags += +ba[1]; p.bagWt += +ba[2]; }
+      else { p.bags = Math.max(0, p.bags - bd[1]); p.bagWt = Math.max(0, p.bagWt - bd[2]); }
+    }
+  });
+  /* which cabin is each seat row? rows with check-ins vote by cabin code; other rows go to the
+     nearest cabin whose seat letters fit (e.g. B/J only in Y, E/F not in J on a 77W) */
+  const rowCab = {}, sig = {};
+  for (const row in votes){ const v = votes[row]; rowCab[row] = Object.keys(v).sort((a, b) => v[b] - v[a])[0]; }
+  for (const row in rowCab){ const c = rowCab[row]; (sig[c] = sig[c] || new Set()); (rowLetters[row] || []).forEach(x => sig[c].add(x)); }
+  const known = Object.keys(rowCab).map(Number);
+  for (const row of Object.keys(rowLetters).map(Number)){
+    if (rowCab[row] || !known.length) continue;
+    const fits = Object.keys(sig).filter(c => [...rowLetters[row]].every(x => sig[c].has(x)));
+    const near = known.filter(k => fits.includes(rowCab[k])).sort((a, b) => Math.abs(a - row) - Math.abs(b - row))[0];
+    if (near != null) rowCab[row] = rowCab[near];
+  }
+  const all = Object.values(pax);
+  for (const p of all){
+    if (p.type === 'INF') continue;
+    const st = seatOf(p.seat), c = st && rowCab[+st[1]];
+    p.flyCabin = c || p.cabin;
+  }
+  for (const p of all) if (p.type === 'INF') p.flyCabin = p.parent && pax[p.parent] ? pax[p.parent].flyCabin : p.cabin;
+  return { active: all.filter(p => !p.cancelled), dropped: all.filter(p => p.cancelled).length, noSeq: all.filter(p => !p.seq && !p.cancelled).length };
+}
+/* every other remark still standing at the end (for the close-flight tab): CMNT, WCH*, MEDA, UMNR ...
+   routine ones (FQTV, PLBN, DAA / OVS / BIR) are left out */
+const RM_SKIP = /^(FQT[A-Z]|P[LB][BL]N|DAA\b|OVS\b|BAGB|BABG|BGAB|TKNE|DOCS|DOCO|DOCA|CTC[EMP])/i;
+const RM_HOT = /^(WCH[A-Z]|MEDA|UMNR|UMMR|BLND|DEAF|DPNA|STCR|MAAS|EXST|PETC|AVIH|SVAN|ESAN|OXYG|INAD|DEPA|DEPU|LEGL|MEQT|POXY|WEAP|CBBG|DIPL)/i;
+function otherRemarks(rows){
+  const list = [], same = (s) => s.replace(/\s+/g, '').toUpperCase();
+  rows.forEach((r, i) => {
+    const m = RE.remark.exec((r[4] || '').trim()); if (!m) return;
+    const kind = m[3].toLowerCase(), who = { row: i, seq: (r[3] || '').trim(), name: m[1], type: m[2], agent: (r[0] || '').trim(), time: (r[2] || '').trim() };
+    const find = (t) => list.slice().reverse().find(x => !x.deleted && x.name === who.name && x.type === who.type && same(x.text) === same(t));
+    const add = (t) => { t = t.trim(); if (t && !RM_SKIP.test(t) && !RE.special.test(t)) list.push(Object.assign({ deleted: false }, who, { text: t })); };
+    if (kind === 'added') add(m[4]);
+    else if (kind === 'deleted'){ const x = find(m[4]); if (x) x.deleted = true; }
+    else {
+      const p = m[4].split(/\s*->\s*/), x = find(p[0]), now = p.slice(1).join(' -> ').trim();
+      if (x) x.deleted = true;
+      add(now);
+    }
+  });
+  return list.filter(x => !x.deleted).map(x => {
+    const t = x.text.toUpperCase(), code = (/^([A-Z]{3,5})\b/.exec(t) || [])[1] || '';
+    /* common CMNT cases get their own label */
+    const tag = /\bEXST\b|EXTRA\s*SEAT|\bEXTRA\s*ST\b/.test(t) ? 'EXTRA SEAT' : /\bCBBG\b/.test(t) ? 'CBBG' : /INF\W*OCC/.test(t) ? 'INF OCC' : /INF\W*(TURN|TRN)\W*(TO\W*)?CHD|INF\W*TO\W*CHD/.test(t) ? 'INF TURN CHD' : '';
+    return Object.assign(x, { code: tag || code, hot: !!tag || RM_HOT.test(x.text) });
+  });
 }
 function cleanReason(s){
   return String(s || '').replace(/^Reason( of check-in denial)?:\s*/i, '').replace(/\.$/, '').trim();
@@ -996,7 +1086,7 @@ function analyze(rows, fileName){
   const layoutM = rows.map(r => /Classes:\s*([A-Z]\d+(?:\s+[A-Z]\d+)*)/.exec(r[4] || '')).filter(Boolean).pop();
   const acM = rows.map(r => /SU\/\/(\w{3})\/\//.exec(r[4] || '')).filter(Boolean).pop();
   return { label, flightNo, flightDate, fileName, counts, notPrinted, mismatch, agents, seatChanges, history, gaps, maxSeq, specials: specialRemarks(rows, checkedIn),
-    active, layout: layoutM ? layoutM[1].replace(/\s+/g, ' ') : '', acType: acM ? acM[1] : '' };
+    active, roster: closeRoster(rows), remarks: otherRemarks(rows), layout: layoutM ? layoutM[1].replace(/\s+/g, ' ') : '', acType: acM ? acM[1] : '' };
 }
 
 /* =====================================================================
@@ -1286,11 +1376,11 @@ function renderSpecial(){
     h += `<div class="tbl-wrap"><table><thead><tr><th>ประเภท</th><th>Seq</th><th>ชื่อผู้โดยสาร</th><th>Seat</th><th>รายการ</th><th class="r">จำนวน</th><th>เลขแท็ก (TN)</th><th>ลงโดย</th><th>Remark ในไฟล์</th></tr></thead><tbody>`;
     for (const x of list){
       const st = x.deleted ? ` <span class="pill grey">ลบแล้ว ${escapeHtml(hhmm(x.deleted.time))}</span>` : x.cancelled ? ' <span class="pill red">ยกเลิกเช็คอิน</span>' : '';
-      h += `<tr class="${x.deleted ? 'done' : ''}"><td><span class="pill ${x.code === 'DAA' ? 'blue' : x.code === 'BIR' ? 'red' : 'amber'}">${x.code}</span></td><td class="seq">${escapeHtml(x.seq || '-')}</td><td><span class="pname">${escapeHtml(x.name)}</span>${x.type !== 'ADL' ? `<span class="ptype">${x.type}</span>` : ''}${st}</td><td>${x.seat ? `<span class="seatbig">${escapeHtml(x.seat)}</span>` : '-'}</td><td>${escapeHtml(itemName(x))}</td><td class="r mono">${x.qty == null ? '-' : x.qty}</td><td class="mono"><b>${escapeHtml(x.tag || '-')}</b></td><td>${escapeHtml(x.agent)}<div class="time">${x.by ? escapeHtml(x.by) + ' · ' : ''}${escapeHtml(shortTime(x.time))}</div></td><td class="time">${escapeHtml(x.text)}</td></tr>`;
+      h += `<tr class="${x.deleted ? 'done' : ''}"><td><span class="pill ${x.code === 'DAA' ? 'blue' : x.code === 'BIR' ? 'red' : 'amber'}">${x.code}</span></td><td class="seq">${escapeHtml(x.seq || '-')}</td><td><span class="pname">${escapeHtml(x.name)}</span>${x.type !== 'ADL' ? `<span class="ptype">${x.type}</span>` : ''}${st}${x.noBir ? ' <span class="pill amber" title="remark BAGB ที่ไม่มีคำว่า BIR นับเป็น BIR ไว้ก่อน">BAGB ไม่มีคำว่า BIR</span>' : ''}</td><td>${x.seat ? `<span class="seatbig">${escapeHtml(x.seat)}</span>` : '-'}</td><td>${escapeHtml(itemName(x))}</td><td class="r mono">${x.qty == null ? '-' : x.qty}</td><td class="mono"><b>${escapeHtml(x.tag || '-')}</b></td><td>${escapeHtml(x.agent)}<div class="time">${x.by ? escapeHtml(x.by) + ' · ' : ''}${escapeHtml(shortTime(x.time))}</div></td><td class="time">${escapeHtml(x.text)}</td></tr>`;
     }
     h += `</tbody></table></div>`;
   }
-  h += `<div class="note">อ่านจาก remark ที่ขึ้นต้นด้วย DAA หรือ OVS และ BIR จาก remark BAGB ถ้ามีการแก้ remark จะแสดงข้อความล่าสุด ถ้าลบแล้วจะไม่นับ</div></div>`;
+  h += `<div class="note">อ่านจาก remark ที่ขึ้นต้นด้วย DAA หรือ OVS และ BIR จาก remark BAGB (ถ้า BAGB ไม่มีคำว่า BIR ก็นับเป็น BIR ไว้ก่อน และขึ้นป้ายสีส้มให้เช็ก) ถ้ามีการแก้ remark จะแสดงข้อความล่าสุด ถ้าลบแล้วจะไม่นับ</div></div>`;
   $('panel-special').innerHTML = h;
   $('panel-special').querySelectorAll('#spFilter button').forEach(b => { b.classList.toggle('active', b.dataset.v === spFilter); b.addEventListener('click', () => { spFilter = b.dataset.v; renderSpecial(); }); });
   $('spCopy').addEventListener('click', () => copyText(list.filter(x => !x.deleted).map(x => [x.code, x.seq, x.name, x.seat, x.item, x.qty == null ? '' : x.qty, x.tag, x.by].join('\t')).join('\n'), 'คัดลอกรายการแล้ว'));
@@ -1303,15 +1393,18 @@ const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','
 const CS_FIELDS = ['ctr','male','female','crewPcs','crewWt','rushPcs','rushWt','oog','zA','zB','zC','zD','zE','spcl'];
 const pad2 = (n) => String(n).padStart(2, '0');
 function closeAuto(d){
-  const act = d.active || [], ad = act.filter(p => p.type !== 'INF'), inf = act.filter(p => p.type === 'INF');
-  const cab = (c) => ({ pax: ad.filter(p => p.cabin === c).length, inf: inf.filter(p => p.cabin === c).length });
+  const act = d.roster ? d.roster.active : (d.active || []), ad = act.filter(p => p.type !== 'INF'), inf = act.filter(p => p.type === 'INF');
+  const fc = (p) => p.flyCabin || p.cabin;
+  const cab = (c) => ({ pax: ad.filter(p => fc(p) === c).length, inf: inf.filter(p => fc(p) === c).length });
   const on = d.specials.filter(x => !x.deleted && !x.cancelled);
   const sumBy = (code) => { const g = {}; on.filter(x => x.code === code).forEach(x => { const k = x.item || ''; g[k] = (g[k] || 0) + (x.qty == null ? 1 : x.qty); }); return g; };
   return {
     tob: ad.length, inf: inf.length, chd: ad.filter(p => p.type === 'CHD').length, adl: ad.filter(p => p.type === 'ADL').length,
-    J: cab('C'), W: cab('W'), Y: cab('Y'), other: ad.filter(p => !['C','W','Y'].includes(p.cabin)).length,
+    J: cab('C'), W: cab('W'), Y: cab('Y'), other: ad.filter(p => !['C','W','Y'].includes(fc(p))).length,
+    moved: act.filter(p => fc(p) !== p.cabin).map(p => ({ seq: p.seq, name: p.name, type: p.type, from: p.cabin === 'C' ? 'J' : p.cabin, to: fc(p) === 'C' ? 'J' : fc(p), seat: p.seat })),
     bags: act.reduce((s, p) => s + (p.bags || 0), 0), bagWt: act.reduce((s, p) => s + (p.bagWt || 0), 0),
-    daa: sumBy('DAA'), bir: sumBy('BIR'), ovs: sumBy('OVS')
+    daa: sumBy('DAA'), bir: sumBy('BIR'), ovs: sumBy('OVS'),
+    sa: ad.filter(p => p.sa).length, dropped: d.roster ? d.roster.dropped : 0, noSeq: d.roster ? d.roster.noSeq : 0
   };
 }
 function closeDate(d){
@@ -1355,6 +1448,18 @@ function renderClose(){
   const inp = (k, label, ph, type) => `<label class="cs-f">${label}<input data-k="${k}" ${type === 'num' ? 'inputmode="numeric"' : ''} placeholder="${ph || ''}" value="${escapeHtml(v[k] == null ? '' : v[k])}"></label>`;
   const box = (label, val) => `<div class="cs-v">${label}<b>${escapeHtml(val)}</b></div>`;
   const ovsN = Object.values(a.ovs).reduce((s, n) => s + n, 0);
+  const seatBySeq = {}; (d.roster ? d.roster.active : []).forEach(p => { if (p.seq) seatBySeq[p.seq] = p; });
+  const rms = (d.remarks || []).filter(x => !x.seq || seatBySeq[x.seq]).sort((x, y) => (y.hot - x.hot) || ((parseInt(x.seq, 10) || 0) - (parseInt(y.seq, 10) || 0)));
+  const isSsr = (x) => RM_HOT.test(x.text), ssr = rms.filter(isSsr), small = rms.filter(x => !isSsr(x));
+  const seatTxt = (x) => { const p = seatBySeq[x.seq]; return p && p.seat ? p.seat.replace(/\(.*$/, '') : '-'; };
+  const rmBox = (ssr.length || small.length) ? `<div class="cs-sec">
+    ${ssr.length ? `<h4 style="color:var(--danger)">SSR ในไฟล์ ${ssr.length} รายการ</h4>
+    <div class="tbl-wrap"><table><thead><tr><th>Seq</th><th>ชื่อผู้โดยสาร</th><th>Seat</th><th>SSR</th></tr></thead><tbody>${ssr.map(x => `<tr><td class="seq">${escapeHtml(x.seq || '-')}</td><td><span class="pname">${escapeHtml(x.name)}</span>${x.type !== 'ADL' ? `<span class="ptype">${x.type}</span>` : ''}</td><td><span class="seatsm">${escapeHtml(seatTxt(x))}</span></td><td><span class="pill red">${escapeHtml(x.code)}</span> ${escapeHtml(x.text)}</td></tr>`).join('')}</tbody></table></div>` : `<h4>SSR ในไฟล์: ไม่มี</h4>`}
+    ${small.length ? `<details style="margin-top:8px; font-size:12px; color:var(--muted)"><summary style="cursor:pointer">คอมเมนต์อื่นๆ ${small.length} รายการ (CMNT, UPG, STFF ...)</summary>
+      <div style="margin-top:4px; line-height:1.55">${small.map(x => `${escapeHtml(x.seq || '-')} · ${escapeHtml(seatTxt(x))} · ${['EXTRA SEAT','CBBG','INF OCC','INF TURN CHD'].includes(x.code) ? `<b style="color:var(--danger)">${escapeHtml(x.code)}</b> · ` : ''}${escapeHtml(x.text)}`).join('<br>')}</div></details>` : ''}
+    <div class="time" style="margin-top:6px; font-size:11.5px">เห็นเฉพาะที่ agent ลงหรือแก้ในระบบ SSR ที่มากับ booking แล้วไม่มีใครแตะจะไม่อยู่ใน log · ไม่ใส่ในข้อความที่คัดลอก</div></div>` : '';
+  const odd = rms.filter(x => ['EXTRA SEAT','CBBG','INF OCC','INF TURN CHD'].includes(x.code));
+  const oddWarn = odd.length ? `<div class="cs-check bad">⚠ ยอดอาจไม่ตรงกับ Astra เพราะมี ${odd.map(x => `${escapeHtml(x.code)} (seq ${escapeHtml(x.seq || '-')})`).join(', ')} เช็ก TOB, J / W / Y, CHD และ INF อีกครั้งก่อนส่ง</div>` : '';
   const np = d.notPrinted.slice().sort((x, y) => seqNum(x) - seqNum(y)), fl = follows(F());
   const npWarn = np.length ? `<div class="cs-sec" style="background:var(--danger-bg)"><h4 style="color:var(--danger)">⚠ เว็บเช็คอินที่ยังไม่ print ${np.length} คน ตรวจก่อนปิดไฟลต์</h4>
     <div class="tbl-wrap"><table><thead><tr><th>Seq</th><th>ชื่อผู้โดยสาร</th><th>Seat</th><th></th></tr></thead><tbody>${np.map(x => `<tr><td class="seq">${escapeHtml(x.seq)}</td><td><span class="pname">${escapeHtml(x.name)}</span>${x.type !== 'ADL' ? `<span class="ptype">${x.type}</span>` : ''}</td><td><span class="seatbig">${escapeHtml(x.seat)}</span></td><td>${fl.has(x.seq) ? '<span class="pill green">ตามแล้ว</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
@@ -1367,7 +1472,10 @@ function renderClose(){
       ${box('TOB', withInf(a.tob, a.inf))}${box('BAG (ชิ้น/กก.)', a.bags + '/' + a.bagWt)}
       ${box('J', withInf(a.J.pax, a.J.inf))}${box('W', withInf(a.W.pax, a.W.inf))}${box('Y', withInf(a.Y.pax, a.Y.inf))}
       ${box('CHD', a.chd)}${box('INF', a.inf)}${box('DAA', qtyList(a.daa))}${box('BIR', pad2(Object.values(a.bir).reduce((s, n) => s + n, 0)))}${box('OOG (OVS)', pad2(ovsN))}
-    </div>${a.other ? `<div class="cs-check bad">มีผู้โดยสาร ${a.other} คนที่อ่าน cabin code ไม่ได้ ยังไม่นับใน J / W / Y</div>` : ''}</div>
+    </div>${oddWarn}<div class="cs-check wait">TOB รวมเช็คอินสถานะ SA ${a.sa} คน · ไม่นับคนที่ยกเลิกเช็คอิน / offload ${a.dropped} ครั้ง${a.noSeq ? ` · มี ${a.noSeq} คนที่เช็คอินแบบไม่มี seq (นับรวมแล้ว)` : ''}</div>
+    ${a.moved.length ? `<details class="cs-check wait"><summary style="cursor:pointer">J / W / Y นับตาม seat ล่าสุด · มี ${a.moved.length} คนนั่งคนละ cabin กับตอนเช็คอิน (อัปเกรด / ย้ายที่) กดดูรายชื่อ</summary>
+      <div style="margin-top:6px; font-weight:500">${a.moved.sort((x, y) => (parseInt(x.seq, 10) || 0) - (parseInt(y.seq, 10) || 0)).map(x => `${escapeHtml(x.seq || '-')} ${escapeHtml(x.name)}${x.type !== 'ADL' ? ' (' + x.type + ')' : ''} · ${x.from} → ${x.to}${x.seat ? ' · ' + escapeHtml(x.seat) : ''}`).join('<br>')}</div></details>` : ''}${a.other ? `<div class="cs-check bad">มีผู้โดยสาร ${a.other} คนที่อ่าน cabin code ไม่ได้ ยังไม่นับใน J / W / Y</div>` : ''}</div>
+    ${rmBox}
     <div class="cs-sec"><h4>กรอกเอง</h4><div class="cs-grid">
       ${inp('ctr', 'CTR CLOSED', '1340', 'num')}${inp('male', 'Male', '0', 'num')}${inp('female', 'Female', '0', 'num')}
     </div><div class="cs-check" id="csCheck"></div></div>
@@ -1382,7 +1490,7 @@ function renderClose(){
   </div>
   <div class="card"><div class="toolbar"><b>ตัวอย่างข้อความ</b></div><pre class="cs-pre" id="csPre"></pre>
     <div class="foot"><button class="btn btn-primary cs-copy" id="csCopy" type="button">${ICO.copy}คัดลอกสรุปปิดไฟลต์</button></div>
-    <div class="note">TOB นับผู้ใหญ่ + เด็กที่เช็คอินอยู่ ไม่นับคนที่ยกเลิกเช็คอิน / offload · กระเป๋านับจากยอดล่าสุดของแต่ละคน · ข้อมูลที่กรอกจะจำไว้ในเครื่องนี้แยกตามไฟลต์</div></div></div>`;
+    <div class="note">TOB นับผู้ใหญ่ + เด็กที่เช็คอินอยู่ ไม่นับคนที่ยกเลิกเช็คอิน / offload · J / W / Y นับตาม seat ล่าสุด INF นับตาม cabin ของผู้ปกครอง · กระเป๋านับจากยอดล่าสุดของแต่ละคน · ข้อมูลที่กรอกจะจำไว้ในเครื่องนี้แยกตามไฟลต์</div></div></div>`;
   $('panel-close').innerHTML = h;
   const refresh = () => {
     const cv = csVals();
